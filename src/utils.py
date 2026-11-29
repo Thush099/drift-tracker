@@ -7,6 +7,7 @@ from typing import Tuple
 
 import numpy as np
 import pandas as pd
+from pandas.errors import EmptyDataError
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
@@ -127,11 +128,25 @@ def generate_demo_datasets(
 
 
 def load_csv_pair(reference_path: str | Path, current_path: str | Path) -> Tuple[pd.DataFrame, pd.DataFrame]:
-    """Load reference and current CSV files into DataFrames."""
+    """Load reference and current CSV files into DataFrames.
+
+    Raises ``FileNotFoundError`` for a missing file and ``ValueError`` for a
+    file pandas cannot parse (empty, no columns, no data rows, or non-UTF-8),
+    each naming the offending file.
+    """
+    frames: list[pd.DataFrame] = []
     for label, raw in (("reference", reference_path), ("current", current_path)):
         path = Path(raw)
         if not path.is_file():
             raise FileNotFoundError(f"{label} CSV file not found: {path}")
-    ref_df = pd.read_csv(reference_path)
-    cur_df = pd.read_csv(current_path)
+        try:
+            df = pd.read_csv(path)
+        except EmptyDataError:
+            raise ValueError(f"{label} CSV file is empty or has no columns: {path}") from None
+        except UnicodeDecodeError:
+            raise ValueError(f"{label} CSV file is not valid UTF-8 text: {path}") from None
+        if df.empty:
+            raise ValueError(f"{label} CSV file has no data rows: {path}")
+        frames.append(df)
+    ref_df, cur_df = frames
     return ref_df, cur_df

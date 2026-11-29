@@ -132,14 +132,18 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     if args.demo:
         ref_df, cur_df = generate_demo_datasets(seed=args.seed)
-    elif args.reference is not None or args.current is not None:
-        if args.reference is None or args.current is None:
-            parser.error("--reference and --current must both be provided together")
-        ref_df, cur_df = load_csv_pair(args.reference, args.current)
-    elif DEFAULT_REFERENCE.exists() and DEFAULT_CURRENT.exists():
-        ref_df, cur_df = load_csv_pair(DEFAULT_REFERENCE, DEFAULT_CURRENT)
     else:
-        ref_df, cur_df = generate_demo_datasets(seed=args.seed)
+        try:
+            if args.reference is not None or args.current is not None:
+                if args.reference is None or args.current is None:
+                    parser.error("--reference and --current must both be provided together")
+                ref_df, cur_df = load_csv_pair(args.reference, args.current)
+            elif DEFAULT_REFERENCE.exists() and DEFAULT_CURRENT.exists():
+                ref_df, cur_df = load_csv_pair(DEFAULT_REFERENCE, DEFAULT_CURRENT)
+            else:
+                ref_df, cur_df = generate_demo_datasets(seed=args.seed)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
 
     tracker = DriftTracker(
         config=config,

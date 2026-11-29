@@ -264,6 +264,54 @@ class TestCLI:
         assert exc.value.code == 2
         assert "invalid --config" in capsys.readouterr().err
 
+    @staticmethod
+    def _write_pair(tmp_path: Path, reference: str, current: str) -> tuple[Path, Path]:
+        ref = tmp_path / "ref.csv"
+        cur = tmp_path / "cur.csv"
+        ref.write_text(reference, encoding="utf-8")
+        cur.write_text(current, encoding="utf-8")
+        return ref, cur
+
+    def test_cli_empty_csv_is_clean_error(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        ref, cur = self._write_pair(tmp_path, "", "a\n1\n")
+        with pytest.raises(SystemExit) as exc:
+            cli_main.main(["--reference", str(ref), "--current", str(cur)])
+        assert exc.value.code == 2
+        err = capsys.readouterr().err
+        assert "reference CSV file is empty" in err and str(ref) in err
+        assert "Traceback" not in err
+
+    def test_cli_headers_only_csv_is_clean_error(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        ref, cur = self._write_pair(tmp_path, "a\n1\n", "a\n")
+        with pytest.raises(SystemExit) as exc:
+            cli_main.main(["--reference", str(ref), "--current", str(cur)])
+        assert exc.value.code == 2
+        err = capsys.readouterr().err
+        assert "current CSV file has no data rows" in err and str(cur) in err
+        assert "Traceback" not in err
+
+    def test_cli_missing_csv_is_clean_error(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        cur = tmp_path / "cur.csv"
+        cur.write_text("a\n1\n", encoding="utf-8")
+        with pytest.raises(SystemExit) as exc:
+            cli_main.main(["--reference", str(tmp_path / "nope.csv"), "--current", str(cur)])
+        assert exc.value.code == 2
+        err = capsys.readouterr().err
+        assert "reference CSV file not found" in err
+        assert "Traceback" not in err
+
+    def test_cli_non_utf8_csv_is_clean_error(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        ref = tmp_path / "ref.csv"
+        ref.write_bytes(b"a,b\n\xff\xfe,3\n")
+        cur = tmp_path / "cur.csv"
+        cur.write_text("a,b\n1,2\n", encoding="utf-8")
+        with pytest.raises(SystemExit) as exc:
+            cli_main.main(["--reference", str(ref), "--current", str(cur)])
+        assert exc.value.code == 2
+        err = capsys.readouterr().err
+        assert "reference CSV file is not valid UTF-8" in err and str(ref) in err
+        assert "Traceback" not in err
+
     def test_cli_subprocess_smoke(self) -> None:
         repo_root = Path(__file__).resolve().parents[1]
         proc = subprocess.run(
@@ -348,6 +396,26 @@ class TestCsvPairLoading:
         ref.write_text("a\n1\n", encoding="utf-8")
         with pytest.raises(FileNotFoundError, match="current CSV file not found"):
             load_csv_pair(ref, tmp_path / "cur.csv")
+
+    def test_empty_csv_raises_value_error_naming_the_file(self, tmp_path) -> None:
+        from src.utils import load_csv_pair
+
+        empty = tmp_path / "empty.csv"
+        empty.write_text("", encoding="utf-8")
+        cur = tmp_path / "cur.csv"
+        cur.write_text("a\n1\n", encoding="utf-8")
+        with pytest.raises(ValueError, match="reference CSV file is empty"):
+            load_csv_pair(empty, cur)
+
+    def test_headers_only_csv_raises_value_error_naming_the_file(self, tmp_path) -> None:
+        from src.utils import load_csv_pair
+
+        ref = tmp_path / "ref.csv"
+        ref.write_text("a\n1\n", encoding="utf-8")
+        headers_only = tmp_path / "cur.csv"
+        headers_only.write_text("a\n", encoding="utf-8")
+        with pytest.raises(ValueError, match="current CSV file has no data rows"):
+            load_csv_pair(ref, headers_only)
 
 
 class TestConfigLoading:
