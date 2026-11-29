@@ -1,8 +1,10 @@
-"""Structured drift report dataclasses with JSON and Markdown serialization."""
+"""Structured drift report dataclasses with JSON, Markdown, and CSV serialization."""
 
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+import csv
+import io
 import json
 from typing import Any, Optional
 
@@ -97,6 +99,64 @@ class DriftReport:
     data_quality: list[DataQualityColumnResult] = field(default_factory=list)
     alerts: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+
+    def to_summary_csv(self) -> str:
+        """Flatten every check into one CSV row per result for spreadsheet use."""
+        fields = [
+            "category", "column", "status", "kind",
+            "psi", "ks_statistic", "ks_pvalue", "js_divergence",
+            "unseen_rate", "ref_null_rate", "cur_null_rate",
+            "null_rate_delta", "out_of_range_rate", "notes",
+        ]
+        buf = io.StringIO()
+        writer = csv.DictWriter(buf, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerow(
+            {
+                "category": "schema",
+                "column": "-",
+                "status": self.schema.status,
+                "notes": (
+                    f"missing={';'.join(self.schema.missing_columns) or '-'};"
+                    f"extra={';'.join(self.schema.extra_columns) or '-'};"
+                    f"dtype_mismatches={len(self.schema.dtype_mismatches)}"
+                ),
+            }
+        )
+        for r in self.numeric_features:
+            writer.writerow(
+                {
+                    "category": "numeric", "column": r.column, "status": r.status,
+                    "psi": r.psi, "ks_statistic": r.ks_statistic,
+                    "ks_pvalue": r.ks_pvalue, "js_divergence": r.js_divergence,
+                }
+            )
+        for r in self.categorical_features:
+            writer.writerow(
+                {
+                    "category": "categorical", "column": r.column, "status": r.status,
+                    "js_divergence": r.js_divergence, "unseen_rate": r.unseen_rate,
+                    "notes": f"new_categories={'|'.join(r.new_categories)}" if r.new_categories else "",
+                }
+            )
+        for r in self.predictions:
+            writer.writerow(
+                {
+                    "category": "prediction", "column": r.column, "status": r.status,
+                    "kind": r.kind, "psi": r.psi, "ks_statistic": r.ks_statistic,
+                    "ks_pvalue": r.ks_pvalue, "js_divergence": r.js_divergence,
+                    "notes": f"new_classes={'|'.join(r.new_classes)}" if r.new_classes else "",
+                }
+            )
+        for r in self.data_quality:
+            writer.writerow(
+                {
+                    "category": "data_quality", "column": r.column, "status": r.status,
+                    "ref_null_rate": r.ref_null_rate, "cur_null_rate": r.cur_null_rate,
+                    "null_rate_delta": r.null_rate_delta, "out_of_range_rate": r.out_of_range_rate,
+                }
+            )
+        return buf.getvalue()
 
     def to_dict(self) -> dict[str, Any]:
         """Convert the full report into a plain JSON-serializable dictionary."""

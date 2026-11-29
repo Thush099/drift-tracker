@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import re
 import subprocess
@@ -183,6 +185,17 @@ class TestDriftTrackerPipeline:
         assert "## Data Quality" in md
 
 
+    def test_summary_csv_serialization(self) -> None:
+        ref_df, cur_df = generate_demo_datasets(n_ref=300, n_cur=300, seed=42)
+        report = DriftTracker().compare(ref_df, cur_df)
+
+        rows = list(csv.DictReader(io.StringIO(report.to_summary_csv())))
+        categories = {row["category"] for row in rows}
+        assert categories == {"schema", "numeric", "categorical", "prediction", "data_quality"}
+        assert sum(1 for row in rows if row["category"] == "numeric") == 5
+        assert all(row["status"] in ("OK", "WARN", "ALERT") for row in rows)
+
+
 class TestCLI:
     def test_cli_default_and_output_json(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         out_json = tmp_path / "drift_report.json"
@@ -196,6 +209,14 @@ class TestCLI:
         assert payload["overall_status"] in ("WARN", "ALERT")
         assert payload["reference_rows"] == 1000
         assert payload["current_rows"] == 1000
+
+    def test_cli_summary_csv(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        out_csv = tmp_path / "drift_summary.csv"
+        exit_code = cli_main.main(["--output-csv", str(out_csv)])
+        assert exit_code == 0
+        rows = list(csv.DictReader(io.StringIO(out_csv.read_text(encoding="utf-8"))))
+        assert rows and rows[0]["category"] == "schema"
+        assert any(row["category"] == "data_quality" for row in rows)
 
     def test_cli_subprocess_smoke(self) -> None:
         repo_root = Path(__file__).resolve().parents[1]

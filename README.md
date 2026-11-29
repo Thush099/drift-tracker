@@ -43,7 +43,8 @@ python main.py \
   --prediction-col prediction \
   --proba-col pred_proba \
   --output-json outputs/drift_report.json \
-  --output-markdown outputs/drift_report.md
+  --output-markdown outputs/drift_report.md \
+  --output-csv outputs/drift_summary.csv
 ```
 
 Use `--demo` to generate fresh synthetic reference & drifted batches in memory.

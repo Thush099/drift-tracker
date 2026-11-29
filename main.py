@@ -65,6 +65,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional path to write the Markdown summary report.",
     )
     parser.add_argument(
+        "--output-csv",
+        type=Path,
+        default=None,
+        help="Optional path to write a one-row-per-check CSV summary.",
+    )
+    parser.add_argument(
         "--seed",
         type=int,
         default=42,
@@ -138,6 +144,11 @@ def main(argv: Optional[list[str]] = None) -> int:
         args.output_markdown.parent.mkdir(parents=True, exist_ok=True)
         args.output_markdown.write_text(markdown + "\n", encoding="utf-8")
         print(f"Saved Markdown report to {args.output_markdown}")
+
+    if args.output_csv is not None:
+        args.output_csv.parent.mkdir(parents=True, exist_ok=True)
+        args.output_csv.write_text(report.to_summary_csv(), encoding="utf-8")
+        print(f"Saved CSV summary to {args.output_csv}")
 
     return exit_code_for(report, args.fail_on)
 
