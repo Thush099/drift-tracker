@@ -1,5 +1,8 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
+import json
 import math
+from pathlib import Path
+from typing import Any, Mapping
 
 
 @dataclass
@@ -54,3 +57,33 @@ class DriftTrackerConfig:
         for name, value in (("psi_eps", self.psi_eps), ("js_eps", self.js_eps)):
             if not math.isfinite(value) or value <= 0.0:
                 raise ValueError(f"{name} must be finite and positive")
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "DriftTrackerConfig":
+        """Build a config from a mapping of threshold overrides.
+
+        Unknown keys and non-numeric values are rejected so a typo cannot
+        silently leave a threshold at its default. Keys that are omitted keep
+        their default, so callers only specify the thresholds they want to
+        change.
+        """
+        if not isinstance(data, Mapping):
+            raise ValueError(
+                "config must be a JSON object mapping threshold names to numbers"
+            )
+        allowed = {f.name for f in fields(cls)}
+        unknown = sorted(set(data) - allowed)
+        if unknown:
+            raise ValueError(f"unknown config key(s): {', '.join(unknown)}")
+        for key, value in data.items():
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(
+                    f"config value for {key!r} must be a number; got {value!r}"
+                )
+        return cls(**dict(data))
+
+    @classmethod
+    def from_json_file(cls, path: str | Path) -> "DriftTrackerConfig":
+        """Load threshold overrides from a JSON file (see ``from_dict``)."""
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        return cls.from_dict(raw)

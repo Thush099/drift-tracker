@@ -196,6 +196,18 @@ class TestDriftTrackerPipeline:
         assert all(row["status"] in ("OK", "WARN", "ALERT") for row in rows)
 
 
+def _write_null_drift_csvs(tmp_path: Path) -> tuple[Path, Path]:
+    """CSV pair whose only signal is a 3% null-rate delta on column ``x``."""
+    ref = pd.DataFrame({"x": [float(v) for v in range(1, 101)]})
+    present = [float(v) for v in range(1, 101) if v not in (50, 51, 52)]
+    cur = pd.DataFrame({"x": present + [np.nan, np.nan, np.nan]})
+    ref_path = tmp_path / "ref.csv"
+    cur_path = tmp_path / "cur.csv"
+    ref.to_csv(ref_path, index=False)
+    cur.to_csv(cur_path, index=False)
+    return ref_path, cur_path
+
+
 class TestCLI:
     def test_cli_default_and_output_json(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         out_json = tmp_path / "drift_report.json"
@@ -217,6 +229,40 @@ class TestCLI:
         rows = list(csv.DictReader(io.StringIO(out_csv.read_text(encoding="utf-8"))))
         assert rows and rows[0]["category"] == "schema"
         assert any(row["category"] == "data_quality" for row in rows)
+
+    def test_cli_config_thresholds_change_gate(self, tmp_path: Path) -> None:
+        ref_path, cur_path = _write_null_drift_csvs(tmp_path)
+        argv = [
+            "--reference", str(ref_path),
+            "--current", str(cur_path),
+            "--fail-on", "alert",
+        ]
+        # A 3% null-rate delta is only a WARN under the default 5% alert threshold.
+        assert cli_main.main(argv) == 0
+
+        cfg = tmp_path / "strict.json"
+        cfg.write_text(
+            json.dumps({"null_delta_warn": 0.01, "null_delta_alert": 0.02}),
+            encoding="utf-8",
+        )
+        # Tightening the alert threshold turns the same data into an ALERT.
+        assert cli_main.main(argv + ["--config", str(cfg)]) == 1
+
+    def test_cli_config_rejects_unknown_key(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        cfg = tmp_path / "bad.json"
+        cfg.write_text(json.dumps({"psi_typo": 0.1}), encoding="utf-8")
+        with pytest.raises(SystemExit) as exc:
+            cli_main.main(["--config", str(cfg)])
+        assert exc.value.code == 2
+        err = capsys.readouterr().err
+        assert "unknown config key" in err and "psi_typo" in err
+        assert "Traceback" not in err
+
+    def test_cli_config_missing_file_is_clean(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        with pytest.raises(SystemExit) as exc:
+            cli_main.main(["--config", str(tmp_path / "nope.json")])
+        assert exc.value.code == 2
+        assert "invalid --config" in capsys.readouterr().err
 
     def test_cli_subprocess_smoke(self) -> None:
         repo_root = Path(__file__).resolve().parents[1]
@@ -302,3 +348,48 @@ class TestCsvPairLoading:
         ref.write_text("a\n1\n", encoding="utf-8")
         with pytest.raises(FileNotFoundError, match="current CSV file not found"):
             load_csv_pair(ref, tmp_path / "cur.csv")
+
+
+class TestConfigLoading:
+    def test_from_dict_partial_override_merges_defaults(self) -> None:
+        cfg = DriftTrackerConfig.from_dict({"psi_alert": 0.3})
+        assert cfg.psi_alert == 0.3
+        assert cfg.psi_warn == DriftTrackerConfig().psi_warn
+        assert cfg.ks_alpha == DriftTrackerConfig().ks_alpha
+
+    def test_from_dict_rejects_unknown_key(self) -> None:
+        with pytest.raises(ValueError, match=r"unknown config key\(s\): psi_typo"):
+            DriftTrackerConfig.from_dict({"psi_typo": 0.1})
+
+    @pytest.mark.parametrize("value", ["0.1", True, None, [0.1]])
+    def test_from_dict_rejects_non_numeric_value(self, value: object) -> None:
+        with pytest.raises(ValueError, match="must be a number"):
+            DriftTrackerConfig.from_dict({"psi_warn": value})
+
+    def test_from_dict_rejects_non_object(self) -> None:
+        with pytest.raises(ValueError, match="must be a JSON object"):
+            DriftTrackerConfig.from_dict([0.1, 0.2])  # type: ignore[arg-type]
+
+    def test_from_dict_reuses_range_validation(self) -> None:
+        with pytest.raises(ValueError, match="psi_warn must be less than psi_alert"):
+            DriftTrackerConfig.from_dict({"psi_warn": 0.5, "psi_alert": 0.2})
+
+    def test_from_json_file_overrides_and_defaults(self, tmp_path: Path) -> None:
+        path = tmp_path / "thresholds.json"
+        path.write_text(
+            json.dumps({"js_alert": 0.25, "n_bins": 4}), encoding="utf-8"
+        )
+        cfg = DriftTrackerConfig.from_json_file(path)
+        assert cfg.js_alert == 0.25
+        assert cfg.n_bins == 4
+        assert cfg.js_warn == DriftTrackerConfig().js_warn
+
+    def test_from_json_file_missing_file_raises(self, tmp_path: Path) -> None:
+        with pytest.raises(OSError):
+            DriftTrackerConfig.from_json_file(tmp_path / "nope.json")
+
+    def test_from_json_file_invalid_json_raises(self, tmp_path: Path) -> None:
+        path = tmp_path / "bad.json"
+        path.write_text("{not json", encoding="utf-8")
+        with pytest.raises(ValueError):
+            DriftTrackerConfig.from_json_file(path)

@@ -71,6 +71,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional path to write a one-row-per-check CSV summary.",
     )
     parser.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+        help=(
+            "Optional JSON file of threshold overrides (e.g. {\"psi_alert\": 0.3}). "
+            "Omitted keys keep their defaults; unknown keys are rejected."
+        ),
+    )
+    parser.add_argument(
         "--seed",
         type=int,
         default=42,
@@ -113,6 +122,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    if args.config is not None:
+        try:
+            config = DriftTrackerConfig.from_json_file(args.config)
+        except (OSError, ValueError) as exc:
+            parser.error(f"invalid --config {args.config}: {exc}")
+    else:
+        config = DriftTrackerConfig()
+
     if args.demo:
         ref_df, cur_df = generate_demo_datasets(seed=args.seed)
     elif args.reference is not None or args.current is not None:
@@ -125,7 +142,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         ref_df, cur_df = generate_demo_datasets(seed=args.seed)
 
     tracker = DriftTracker(
-        config=DriftTrackerConfig(),
+        config=config,
         prediction_col=args.prediction_col,
         proba_col=args.proba_col,
         target_col=args.target_col,
