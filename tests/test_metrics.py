@@ -6,6 +6,9 @@ import numpy as np
 import pytest
 
 from src.metrics import (
+    _build_quantile_edges,
+    _smoothed_proportions,
+    _to_finite_array,
     classify_js,
     classify_psi,
     compute_discrete_psi,
@@ -14,9 +17,6 @@ from src.metrics import (
     compute_ks_test,
     compute_psi,
     max_severity,
-    _build_quantile_edges,
-    _smoothed_proportions,
-    _to_finite_array,
 )
 
 

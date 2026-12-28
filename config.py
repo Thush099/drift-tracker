@@ -1,8 +1,9 @@
-from dataclasses import dataclass, fields
 import json
 import math
+from collections.abc import Mapping
+from dataclasses import dataclass, fields
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 
 @dataclass
@@ -68,18 +69,14 @@ class DriftTrackerConfig:
         change.
         """
         if not isinstance(data, Mapping):
-            raise ValueError(
-                "config must be a JSON object mapping threshold names to numbers"
-            )
+            raise ValueError("config must be a JSON object mapping threshold names to numbers")
         allowed = {f.name for f in fields(cls)}
         unknown = sorted(set(data) - allowed)
         if unknown:
             raise ValueError(f"unknown config key(s): {', '.join(unknown)}")
         for key, value in data.items():
             if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise ValueError(
-                    f"config value for {key!r} must be a number; got {value!r}"
-                )
+                raise ValueError(f"config value for {key!r} must be a number; got {value!r}")
         return cls(**dict(data))
 
     @classmethod

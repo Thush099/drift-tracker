@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import logging
 from pathlib import Path
-from typing import Optional
 
 from config import DriftTrackerConfig
 from src.models import DriftReport
@@ -75,7 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help=(
-            "Optional JSON file of threshold overrides (e.g. {\"psi_alert\": 0.3}). "
+            'Optional JSON file of threshold overrides (e.g. {"psi_alert": 0.3}). '
             "Omitted keys keep their defaults; unknown keys are rejected."
         ),
     )
@@ -106,9 +106,7 @@ def exit_code_for(report: DriftReport, fail_on: str) -> int:
     disable gating.
     """
     if fail_on not in {"none", "alert", "warn"}:
-        raise ValueError(
-            f"fail_on must be one of 'none', 'alert', 'warn'; got {fail_on!r}"
-        )
+        raise ValueError(f"fail_on must be one of 'none', 'alert', 'warn'; got {fail_on!r}")
     if fail_on == "none":
         return 0
 
@@ -118,7 +116,10 @@ def exit_code_for(report: DriftReport, fail_on: str) -> int:
     return 1 if status in {"ALERT", "WARN"} else 0
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+logger = logging.getLogger("drift_tracker")
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 

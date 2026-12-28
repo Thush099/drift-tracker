@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
 import csv
 import io
 import json
-from typing import Any, Optional
+from dataclasses import asdict, dataclass, field
+from typing import Any
 
 from src.metrics import Severity
 
@@ -20,10 +20,10 @@ class NumericDriftResult:
     ks_statistic: float
     ks_pvalue: float
     js_divergence: float
-    ref_mean: Optional[float]
-    cur_mean: Optional[float]
-    ref_std: Optional[float]
-    cur_std: Optional[float]
+    ref_mean: float | None
+    cur_mean: float | None
+    ref_std: float | None
+    cur_std: float | None
     status: Severity
 
 
@@ -51,8 +51,8 @@ class PredictionDriftResult:
     ks_pvalue: float
     js_divergence: float
     new_classes: list[str]
-    ref_mean: Optional[float]
-    cur_mean: Optional[float]
+    ref_mean: float | None
+    cur_mean: float | None
     status: Severity
 
 
@@ -65,8 +65,8 @@ class DataQualityColumnResult:
     ref_null_rate: float
     cur_null_rate: float
     null_rate_delta: float
-    ref_min: Optional[float]
-    ref_max: Optional[float]
+    ref_min: float | None
+    ref_max: float | None
     below_min_count: int
     above_max_count: int
     out_of_range_count: int
@@ -103,10 +103,20 @@ class DriftReport:
     def to_summary_csv(self) -> str:
         """Flatten every check into one CSV row per result for spreadsheet use."""
         fields = [
-            "category", "column", "status", "kind",
-            "psi", "ks_statistic", "ks_pvalue", "js_divergence",
-            "unseen_rate", "ref_null_rate", "cur_null_rate",
-            "null_rate_delta", "out_of_range_rate", "notes",
+            "category",
+            "column",
+            "status",
+            "kind",
+            "psi",
+            "ks_statistic",
+            "ks_pvalue",
+            "js_divergence",
+            "unseen_rate",
+            "ref_null_rate",
+            "cur_null_rate",
+            "null_rate_delta",
+            "out_of_range_rate",
+            "notes",
         ]
         buf = io.StringIO()
         writer = csv.DictWriter(buf, fieldnames=fields, lineterminator="\n")
@@ -126,34 +136,54 @@ class DriftReport:
         for r in self.numeric_features:
             writer.writerow(
                 {
-                    "category": "numeric", "column": r.column, "status": r.status,
-                    "psi": r.psi, "ks_statistic": r.ks_statistic,
-                    "ks_pvalue": r.ks_pvalue, "js_divergence": r.js_divergence,
+                    "category": "numeric",
+                    "column": r.column,
+                    "status": r.status,
+                    "psi": r.psi,
+                    "ks_statistic": r.ks_statistic,
+                    "ks_pvalue": r.ks_pvalue,
+                    "js_divergence": r.js_divergence,
                 }
             )
-        for r in self.categorical_features:
+        for cat_r in self.categorical_features:
             writer.writerow(
                 {
-                    "category": "categorical", "column": r.column, "status": r.status,
-                    "js_divergence": r.js_divergence, "unseen_rate": r.unseen_rate,
-                    "notes": f"new_categories={'|'.join(r.new_categories)}" if r.new_categories else "",
+                    "category": "categorical",
+                    "column": cat_r.column,
+                    "status": cat_r.status,
+                    "js_divergence": cat_r.js_divergence,
+                    "unseen_rate": cat_r.unseen_rate,
+                    "notes": f"new_categories={'|'.join(cat_r.new_categories)}"
+                    if cat_r.new_categories
+                    else "",
                 }
             )
-        for r in self.predictions:
+        for pred_r in self.predictions:
             writer.writerow(
                 {
-                    "category": "prediction", "column": r.column, "status": r.status,
-                    "kind": r.kind, "psi": r.psi, "ks_statistic": r.ks_statistic,
-                    "ks_pvalue": r.ks_pvalue, "js_divergence": r.js_divergence,
-                    "notes": f"new_classes={'|'.join(r.new_classes)}" if r.new_classes else "",
+                    "category": "prediction",
+                    "column": pred_r.column,
+                    "status": pred_r.status,
+                    "kind": pred_r.kind,
+                    "psi": pred_r.psi,
+                    "ks_statistic": pred_r.ks_statistic,
+                    "ks_pvalue": pred_r.ks_pvalue,
+                    "js_divergence": pred_r.js_divergence,
+                    "notes": f"new_classes={'|'.join(pred_r.new_classes)}"
+                    if pred_r.new_classes
+                    else "",
                 }
             )
-        for r in self.data_quality:
+        for dq_r in self.data_quality:
             writer.writerow(
                 {
-                    "category": "data_quality", "column": r.column, "status": r.status,
-                    "ref_null_rate": r.ref_null_rate, "cur_null_rate": r.cur_null_rate,
-                    "null_rate_delta": r.null_rate_delta, "out_of_range_rate": r.out_of_range_rate,
+                    "category": "data_quality",
+                    "column": dq_r.column,
+                    "status": dq_r.status,
+                    "ref_null_rate": dq_r.ref_null_rate,
+                    "cur_null_rate": dq_r.cur_null_rate,
+                    "null_rate_delta": dq_r.null_rate_delta,
+                    "out_of_range_rate": dq_r.out_of_range_rate,
                 }
             )
         return buf.getvalue()
@@ -210,11 +240,11 @@ class DriftReport:
                     "|---|---:|---|---:|---|",
                 ]
             )
-            for item in self.categorical_features:
-                unseen = ", ".join(item.new_categories) if item.new_categories else "none"
+            for cat_item in self.categorical_features:
+                unseen = ", ".join(cat_item.new_categories) if cat_item.new_categories else "none"
                 lines.append(
-                    f"| `{item.column}` | {item.js_divergence:.4f} | {unseen} | "
-                    f"{item.unseen_rate:.2%} | **{item.status}** |"
+                    f"| `{cat_item.column}` | {cat_item.js_divergence:.4f} | {unseen} | "
+                    f"{cat_item.unseen_rate:.2%} | **{cat_item.status}** |"
                 )
 
         if self.predictions:
@@ -227,11 +257,11 @@ class DriftReport:
                     "|---|---|---:|---:|---:|---:|---|---|",
                 ]
             )
-            for item in self.predictions:
-                unseen = ", ".join(item.new_classes) if item.new_classes else "none"
+            for pred_item in self.predictions:
+                unseen = ", ".join(pred_item.new_classes) if pred_item.new_classes else "none"
                 lines.append(
-                    f"| `{item.column}` | {item.kind} | {item.psi:.4f} | {item.ks_statistic:.4f} | "
-                    f"{item.ks_pvalue:.4g} | {item.js_divergence:.4f} | {unseen} | **{item.status}** |"
+                    f"| `{pred_item.column}` | {pred_item.kind} | {pred_item.psi:.4f} | {pred_item.ks_statistic:.4f} | "
+                    f"{pred_item.ks_pvalue:.4g} | {pred_item.js_divergence:.4f} | {unseen} | **{pred_item.status}** |"
                 )
 
         if self.data_quality:
@@ -244,11 +274,11 @@ class DriftReport:
                     "|---|---:|---:|---:|---:|---:|---|",
                 ]
             )
-            for item in self.data_quality:
+            for dq_item in self.data_quality:
                 lines.append(
-                    f"| `{item.column}` | {item.ref_null_rate:.2%} | {item.cur_null_rate:.2%} | "
-                    f"{item.null_rate_delta:+.2%} | {item.out_of_range_count} | "
-                    f"{item.out_of_range_rate:.2%} | **{item.status}** |"
+                    f"| `{dq_item.column}` | {dq_item.ref_null_rate:.2%} | {dq_item.cur_null_rate:.2%} | "
+                    f"{dq_item.null_rate_delta:+.2%} | {dq_item.out_of_range_count} | "
+                    f"{dq_item.out_of_range_rate:.2%} | **{dq_item.status}** |"
                 )
 
         if self.alerts or self.warnings:

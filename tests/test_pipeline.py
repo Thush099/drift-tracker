@@ -66,9 +66,9 @@ class TestDriftTrackerPipeline:
         rng = np.random.default_rng(1729)
         reference = pd.DataFrame({"x": rng.normal(0.0, 1.0, 5000)})
         slightly_shifted = pd.DataFrame({"x": rng.normal(0.04, 1.0, 5000)})
-        not_significant_at_alpha = DriftTracker(
-            config=DriftTrackerConfig(ks_alpha=0.01)
-        ).compare(reference, slightly_shifted)
+        not_significant_at_alpha = DriftTracker(config=DriftTrackerConfig(ks_alpha=0.01)).compare(
+            reference, slightly_shifted
+        )
         assert not_significant_at_alpha.numeric_features[0].status == "OK"
 
         strongly_shifted = pd.DataFrame({"x": rng.normal(1.2, 1.0, 5000)})
@@ -184,7 +184,6 @@ class TestDriftTrackerPipeline:
         assert "## Prediction Drift" in md
         assert "## Data Quality" in md
 
-
     def test_summary_csv_serialization(self) -> None:
         ref_df, cur_df = generate_demo_datasets(n_ref=300, n_cur=300, seed=42)
         report = DriftTracker().compare(ref_df, cur_df)
@@ -209,7 +208,9 @@ def _write_null_drift_csvs(tmp_path: Path) -> tuple[Path, Path]:
 
 
 class TestCLI:
-    def test_cli_default_and_output_json(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_cli_default_and_output_json(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         out_json = tmp_path / "drift_report.json"
         exit_code = cli_main.main(["--output-json", str(out_json)])
         assert exit_code == 0
@@ -233,9 +234,12 @@ class TestCLI:
     def test_cli_config_thresholds_change_gate(self, tmp_path: Path) -> None:
         ref_path, cur_path = _write_null_drift_csvs(tmp_path)
         argv = [
-            "--reference", str(ref_path),
-            "--current", str(cur_path),
-            "--fail-on", "alert",
+            "--reference",
+            str(ref_path),
+            "--current",
+            str(cur_path),
+            "--fail-on",
+            "alert",
         ]
         # A 3% null-rate delta is only a WARN under the default 5% alert threshold.
         assert cli_main.main(argv) == 0
@@ -248,7 +252,9 @@ class TestCLI:
         # Tightening the alert threshold turns the same data into an ALERT.
         assert cli_main.main(argv + ["--config", str(cfg)]) == 1
 
-    def test_cli_config_rejects_unknown_key(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_cli_config_rejects_unknown_key(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         cfg = tmp_path / "bad.json"
         cfg.write_text(json.dumps({"psi_typo": 0.1}), encoding="utf-8")
         with pytest.raises(SystemExit) as exc:
@@ -258,7 +264,9 @@ class TestCLI:
         assert "unknown config key" in err and "psi_typo" in err
         assert "Traceback" not in err
 
-    def test_cli_config_missing_file_is_clean(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_cli_config_missing_file_is_clean(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         with pytest.raises(SystemExit) as exc:
             cli_main.main(["--config", str(tmp_path / "nope.json")])
         assert exc.value.code == 2
@@ -272,7 +280,9 @@ class TestCLI:
         cur.write_text(current, encoding="utf-8")
         return ref, cur
 
-    def test_cli_empty_csv_is_clean_error(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_cli_empty_csv_is_clean_error(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         ref, cur = self._write_pair(tmp_path, "", "a\n1\n")
         with pytest.raises(SystemExit) as exc:
             cli_main.main(["--reference", str(ref), "--current", str(cur)])
@@ -281,7 +291,9 @@ class TestCLI:
         assert "reference CSV file is empty" in err and str(ref) in err
         assert "Traceback" not in err
 
-    def test_cli_headers_only_csv_is_clean_error(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_cli_headers_only_csv_is_clean_error(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         ref, cur = self._write_pair(tmp_path, "a\n1\n", "a\n")
         with pytest.raises(SystemExit) as exc:
             cli_main.main(["--reference", str(ref), "--current", str(cur)])
@@ -290,7 +302,9 @@ class TestCLI:
         assert "current CSV file has no data rows" in err and str(cur) in err
         assert "Traceback" not in err
 
-    def test_cli_missing_csv_is_clean_error(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_cli_missing_csv_is_clean_error(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         cur = tmp_path / "cur.csv"
         cur.write_text("a\n1\n", encoding="utf-8")
         with pytest.raises(SystemExit) as exc:
@@ -300,7 +314,9 @@ class TestCLI:
         assert "reference CSV file not found" in err
         assert "Traceback" not in err
 
-    def test_cli_non_utf8_csv_is_clean_error(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_cli_non_utf8_csv_is_clean_error(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         ref = tmp_path / "ref.csv"
         ref.write_bytes(b"a,b\n\xff\xfe,3\n")
         cur = tmp_path / "cur.csv"
@@ -336,7 +352,11 @@ class TestFailOnExitCode:
             current_rows=10,
             overall_status=status,
             schema=SchemaCheckResult(
-                missing_columns=[], extra_columns=[], shared_columns=[], dtype_mismatches={}, status="OK"
+                missing_columns=[],
+                extra_columns=[],
+                shared_columns=[],
+                dtype_mismatches={},
+                status="OK",
             ),
         )
 
@@ -444,9 +464,7 @@ class TestConfigLoading:
 
     def test_from_json_file_overrides_and_defaults(self, tmp_path: Path) -> None:
         path = tmp_path / "thresholds.json"
-        path.write_text(
-            json.dumps({"js_alert": 0.25, "n_bins": 4}), encoding="utf-8"
-        )
+        path.write_text(json.dumps({"js_alert": 0.25, "n_bins": 4}), encoding="utf-8")
         cfg = DriftTrackerConfig.from_json_file(path)
         assert cfg.js_alert == 0.25
         assert cfg.n_bins == 4

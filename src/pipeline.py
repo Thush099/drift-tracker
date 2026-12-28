@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 import numpy as np
 import pandas as pd
 
@@ -30,10 +28,7 @@ from src.models import (
 
 
 def _is_numeric_column(series: pd.Series) -> bool:
-    return bool(
-        pd.api.types.is_numeric_dtype(series)
-        and not pd.api.types.is_bool_dtype(series)
-    )
+    return bool(pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series))
 
 
 class DriftTracker:
@@ -41,10 +36,10 @@ class DriftTracker:
 
     def __init__(
         self,
-        config: Optional[DriftTrackerConfig] = None,
-        prediction_col: Optional[str] = "prediction",
-        proba_col: Optional[str] = "pred_proba",
-        target_col: Optional[str] = "target",
+        config: DriftTrackerConfig | None = None,
+        prediction_col: str | None = "prediction",
+        proba_col: str | None = "pred_proba",
+        target_col: str | None = "target",
     ) -> None:
         self.config = config or DriftTrackerConfig()
         self.prediction_col = prediction_col
@@ -105,8 +100,8 @@ class DriftTracker:
         else:
             null_status = "OK"
 
-        ref_min: Optional[float] = None
-        ref_max: Optional[float] = None
+        ref_min: float | None = None
+        ref_max: float | None = None
         below_min = 0
         above_max = 0
         oor_count = 0
@@ -225,7 +220,9 @@ class DriftTracker:
         cfg = self.config
         is_num = _is_numeric_column(ref_s) and _is_numeric_column(cur_s)
 
-        if force_probability or (is_num and pd.api.types.is_float_dtype(ref_s) and ref_s.dropna().nunique() > 10):
+        if force_probability or (
+            is_num and pd.api.types.is_float_dtype(ref_s) and ref_s.dropna().nunique() > 10
+        ):
             kind = "probability" if force_probability else "continuous"
             ref_vals = pd.to_numeric(ref_s, errors="coerce").to_numpy(dtype=np.float64)
             cur_vals = pd.to_numeric(cur_s, errors="coerce").to_numpy(dtype=np.float64)
@@ -316,7 +313,9 @@ class DriftTracker:
 
             if col == self.proba_col:
                 prediction_results.append(
-                    self._analyze_prediction_column(col, ref_s, cur_s, force_probability=is_num_both)
+                    self._analyze_prediction_column(
+                        col, ref_s, cur_s, force_probability=is_num_both
+                    )
                 )
             elif col == self.prediction_col:
                 prediction_results.append(

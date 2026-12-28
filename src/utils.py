@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Tuple
 
 import numpy as np
 import pandas as pd
@@ -56,7 +55,7 @@ def generate_demo_datasets(
     n_ref: int = 1000,
     n_cur: int = 1000,
     seed: int = 42,
-) -> Tuple[pd.DataFrame, pd.DataFrame]:
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Generate realistic reference and drifted production batches with model outputs."""
     rng = np.random.default_rng(seed)
 
@@ -127,7 +126,9 @@ def generate_demo_datasets(
     return ref, cur
 
 
-def load_csv_pair(reference_path: str | Path, current_path: str | Path) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def load_csv_pair(
+    reference_path: str | Path, current_path: str | Path
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Load reference and current CSV files into DataFrames.
 
     Raises ``FileNotFoundError`` for a missing file and ``ValueError`` for a

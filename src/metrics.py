@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from numbers import Integral
-from typing import Any, Literal, Sequence
+from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
@@ -181,7 +182,7 @@ def compute_js_numeric(
     if np.allclose(p_ref, p_cur, atol=1e-15, rtol=0.0):
         return 0.0
     js_dist = float(jensenshannon(p_ref, p_cur, base=2.0))
-    return float(np.clip(js_dist ** 2, 0.0, 1.0))
+    return float(np.clip(js_dist**2, 0.0, 1.0))
 
 
 def compute_js_categorical(
@@ -222,6 +223,6 @@ def compute_js_categorical(
         js_div = 0.0
     else:
         js_dist = float(jensenshannon(p_ref, p_cur, base=2.0))
-        js_div = float(np.clip(js_dist ** 2, 0.0, 1.0))
+        js_div = float(np.clip(js_dist**2, 0.0, 1.0))
 
     return js_div, new_categories, ref_freqs, cur_freqs
