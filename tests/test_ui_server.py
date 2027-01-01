@@ -9,8 +9,12 @@ import pytest
 
 from ui.server import build_server, run_compare
 
-REFERENCE_CSV = "id,feature,prediction,pred_proba,target\n1,0.5,1,0.9,1\n2,0.4,0,0.2,0\n3,0.6,1,0.8,1\n"
-CURRENT_CSV = "id,feature,prediction,pred_proba,target\n1,9.5,1,0.9,1\n2,9.4,0,0.2,0\n3,9.6,1,0.8,1\n"
+REFERENCE_CSV = (
+    "id,feature,prediction,pred_proba,target\n1,0.5,1,0.9,1\n2,0.4,0,0.2,0\n3,0.6,1,0.8,1\n"
+)
+CURRENT_CSV = (
+    "id,feature,prediction,pred_proba,target\n1,9.5,1,0.9,1\n2,9.4,0,0.2,0\n3,9.6,1,0.8,1\n"
+)
 
 
 @pytest.fixture()
@@ -68,7 +72,10 @@ def test_health_and_index_served(server):
     [
         ({"reference_csv": "a\n1\n"}, "reference_csv and current_csv must both be provided"),
         ({"reference_csv": "", "current_csv": "a\n1\n"}, "reference CSV must be a non-empty"),
-        ({"reference_csv": 'a\n"unclosed', "current_csv": "a\n1\n"}, "reference CSV could not be parsed"),
+        (
+            {"reference_csv": 'a\n"unclosed', "current_csv": "a\n1\n"},
+            "reference CSV could not be parsed",
+        ),
     ],
 )
 def test_invalid_inputs_rejected_with_clear_message(server, payload, message):
@@ -80,6 +87,7 @@ def test_invalid_inputs_rejected_with_clear_message(server, payload, message):
 def test_run_compare_defaults_to_demo():
     result = run_compare()
     assert "overall_status" in result
+
 
 def test_index_has_accessibility_features(server):
     """The served page ships skip-link navigation, a main landmark, and reduced-motion guard."""
@@ -93,7 +101,7 @@ def test_index_has_accessibility_features(server):
 def test_index_has_loading_and_theme_states(server):
     """The page shows busy feedback during a run and declares its dark-first color scheme."""
     html = urllib.request.urlopen(server + "/").read().decode("utf-8")
-    assert 'aria-busy' in html, "form must announce busy state during a run"
+    assert "aria-busy" in html, "form must announce busy state during a run"
     assert 'class="spinner"' in html, "missing visible busy indicator"
     assert "color-scheme: dark" in html, "dark-first page must declare its color scheme"
 

@@ -481,7 +481,6 @@ class TestConfigLoading:
             DriftTrackerConfig.from_json_file(path)
 
 
-
 def test_dtype_mismatch_is_alert_and_recorded() -> None:
     """A column flipping numeric<->categorical is schema drift: ALERT with details."""
     tracker = DriftTracker()

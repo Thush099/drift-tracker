@@ -11,9 +11,10 @@ import argparse
 import io
 import json
 import sys
+from collections.abc import Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -41,11 +42,11 @@ def _read_csv(csv_text: str, label: str):
 
 
 def run_compare(
-    reference_csv: Optional[str] = None,
-    current_csv: Optional[str] = None,
-    prediction_col: Optional[str] = None,
-    proba_col: Optional[str] = None,
-    target_col: Optional[str] = None,
+    reference_csv: str | None = None,
+    current_csv: str | None = None,
+    prediction_col: str | None = None,
+    proba_col: str | None = None,
+    target_col: str | None = None,
     use_demo: bool = False,
     seed: int = 42,
 ) -> dict[str, Any]:
@@ -135,7 +136,7 @@ def build_server(host: str = "127.0.0.1", port: int = 0) -> ThreadingHTTPServer:
     return ThreadingHTTPServer((host, port), Handler)
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Serve the drift-tracker observability UI")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8125)
