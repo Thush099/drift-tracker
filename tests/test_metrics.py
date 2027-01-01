@@ -177,3 +177,23 @@ def test_js_categorical_degenerate_and_one_empty_paths() -> None:
     score, new_cats, _, _ = compute_js_categorical(["a"], [])
     assert score == 1.0
     assert new_cats == []
+
+
+@pytest.mark.parametrize("ref_ones", [100, 300, 333, 500, 900])
+def test_binary_numeric_shift_is_not_hidden_by_quantile_bins(ref_ones: int) -> None:
+    """0/1 flags must match the per-value PSI whatever share of ones the reference has."""
+    reference = np.array([0] * (1000 - ref_ones) + [1] * ref_ones)
+    current = 1 - reference if ref_ones != 500 else np.array([0] * 100 + [1] * 900)
+    assert compute_psi(reference, current) == pytest.approx(
+        compute_discrete_psi(reference, current)
+    )
+    assert compute_psi(reference, current) > 0.25
+    assert compute_js_numeric(reference, current) > 0.05
+
+
+def test_small_integer_scale_keeps_one_bin_per_value() -> None:
+    reference = np.repeat([1, 2, 3, 4, 5], 200)
+    current = np.repeat([1, 2, 3, 4, 5], [200, 200, 200, 20, 380])
+    assert compute_psi(reference, current) == pytest.approx(
+        compute_discrete_psi(reference, current)
+    )
