@@ -166,6 +166,11 @@
       <div class="wrap"><table id="categorical-table"></table></div>
     </div>
 
+    <div class="panel" id="prediction-panel" hidden>
+      <h2>Prediction drift</h2>
+      <div class="wrap"><table id="prediction-table"></table></div>
+    </div>
+
     <div class="panel" id="quality-panel" hidden>
       <h2>Data quality</h2>
       <div class="wrap"><table id="quality-table"></table></div>
@@ -236,6 +241,22 @@
     $("categorical-panel").hidden = false;
   }
 
+  function renderPredictions(rows) {
+    if (!rows || !rows.length) { $("prediction-panel").hidden = true; return; }
+    $("prediction-table").innerHTML =
+      `<thead><tr><th>Output</th><th>Kind</th><th>PSI</th><th>KS</th><th>JS</th><th>Mean ref → cur</th><th>State</th></tr></thead><tbody>` +
+      rows.map((p) => `<tr>
+        <td><b>${esc(p.column)}</b></td>
+        <td>${esc(p.kind)}</td>
+        <td class="num">${num(p.psi)}</td>
+        <td class="num">${num(p.ks_statistic)}</td>
+        <td class="num">${num(p.js_divergence)}</td>
+        <td class="num">${num(p.ref_mean)} → ${num(p.cur_mean)}</td>
+        <td><span class="pill ${esc(p.status)}">${esc(p.status)}</span></td>
+      </tr>`).join("") + `</tbody>`;
+    $("prediction-panel").hidden = false;
+  }
+
   function renderQuality(rows) {
     if (!rows || !rows.length) { $("quality-panel").hidden = true; return; }
     $("quality-table").innerHTML =
@@ -288,6 +309,7 @@
       renderStatus(payload);
       renderNumeric(payload.numeric_features);
       renderCategorical(payload.categorical_features);
+      renderPredictions(payload.predictions);
       renderQuality(payload.data_quality);
       renderAlerts(payload);
       $("raw").textContent = JSON.stringify(payload, null, 2);

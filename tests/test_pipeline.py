@@ -525,3 +525,13 @@ def test_non_numeric_prediction_keeps_ks_neutral() -> None:
     assert pred.kind == "class"
     assert pred.ks_statistic == 0.0 and pred.ks_pvalue == 1.0
     assert pred.new_classes == []
+
+
+def test_infinite_reference_value_keeps_report_valid_json() -> None:
+    reference = pd.DataFrame({"a": [1.0, 2.0, np.inf, 3.0]})
+    current = pd.DataFrame({"a": [1.0, 2.0, 50.0, 3.0]})
+    report = DriftTracker().compare(reference, current)
+    quality = report.data_quality[0]
+    assert quality.ref_max == 3.0
+    assert quality.above_max_count == 1
+    json.dumps(report.to_dict(), allow_nan=False)

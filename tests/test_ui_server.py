@@ -126,3 +126,10 @@ def test_index_disables_heuristic_caching(server):
     observed live because custom do_GET handlers send no cache validators."""
     resp = urllib.request.urlopen(server + "/")
     assert resp.headers.get("Cache-Control") == "no-cache"
+
+
+def test_page_renders_prediction_drift(server):
+    """The report's prediction section must reach the page, not only the raw JSON."""
+    html = urllib.request.urlopen(server + "/").read().decode("utf-8")
+    assert 'id="prediction-panel"' in html
+    assert "renderPredictions(payload.predictions)" in html

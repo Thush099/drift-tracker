@@ -109,7 +109,9 @@ class DriftTracker:
         oor_status: Severity = "OK"
 
         if is_numeric:
-            ref_num = pd.to_numeric(ref_s, errors="coerce").dropna()
+            # A +/-inf reference value cannot bound a range and is not valid JSON.
+            ref_num = pd.to_numeric(ref_s, errors="coerce")
+            ref_num = ref_num[np.isfinite(ref_num)]
             cur_num = pd.to_numeric(cur_s, errors="coerce").dropna()
             if not ref_num.empty:
                 ref_min = float(ref_num.min())

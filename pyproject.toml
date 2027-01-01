@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "drift-tracker"
 version = "0.2.0"
-description = "Time-series feature and prediction drift tracking with rolling windows and alerts."
+description = "Batch drift report for ML tables: PSI, KS, and Jensen-Shannon checks on features, predictions, schema, and data quality."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
