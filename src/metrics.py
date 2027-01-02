@@ -70,6 +70,12 @@ def _validate_eps(eps: float) -> None:
 
 def _build_quantile_edges(reference: np.ndarray, n_bins: int = 10) -> np.ndarray:
     _validate_n_bins(n_bins)
+    distinct = np.unique(reference)
+    if 2 <= len(distinct) <= n_bins:
+        # Quantiles of a low-cardinality column (0/1 flags, 1-5 ratings) repeat, which
+        # merges values into one bin and hides the shift. Give each value its own bin.
+        midpoints = distinct[:-1] + np.diff(distinct) / 2.0
+        return np.concatenate(([-np.inf], midpoints, [np.inf]))
     quantiles = np.linspace(0.0, 1.0, n_bins + 1)
     edges = np.unique(np.quantile(reference, quantiles))
     if len(edges) < 2:
